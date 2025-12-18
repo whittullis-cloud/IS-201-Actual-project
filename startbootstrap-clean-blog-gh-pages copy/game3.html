@@ -1,0 +1,717 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Merge Runner 2.0</title>
+    <style>
+        body {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 100vh;
+            margin: 0;
+            background-color: #f0f0f0;
+            font-family: Arial, sans-serif;
+            user-select: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        #game-container {
+            width: 90vmin;
+            max-width: 400px;
+            aspect-ratio: 1 / 1.5;
+            display: flex;
+            flex-direction: column;
+            border: 3px solid #333;
+            background-color: #fff;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+        }
+
+        #main-game-area {
+            flex-grow: 1;
+            position: relative;
+            overflow: hidden;
+            border-bottom: 3px solid #333;
+            background-color: #e0e0e0;
+        }
+
+        #ground {
+            position: absolute;
+            bottom: 0;
+            width: 100%;
+            height: 5%;
+            background-color: #5cb85c;
+        }
+
+        #player {
+            position: absolute;
+            bottom: 5%;
+            left: 10%;
+            width: 15%;
+            height: 15%;
+            background-color: #3498db;
+            border-radius: 5px;
+            transition: background-color 0.1s;
+        }
+
+        .obstacle {
+            position: absolute;
+            bottom: 5%;
+            right: 0;
+            width: 10%;
+            height: 10%;
+            background-color: #e74c3c;
+            border-radius: 3px;
+        }
+
+        #info-bar {
+            padding: 5px 10px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            background-color: #4a4a4a;
+            color: #fff;
+            font-weight: bold;
+            font-size: 0.9em;
+        }
+
+        #score-area {
+            width: 100%;
+            display: flex;
+            padding-top: 5px;
+        }
+
+        #point-box {
+            width: 20%;
+            height: 100%;
+            aspect-ratio: 1 / 1;
+            display: flex;
+            flex-direction: column-reverse;
+            border-right: 1px solid #ccc;
+            border-top: 1px solid #ccc;
+            box-sizing: border-box;
+        }
+
+        #point-grid {
+            width: 80%;
+            display: grid;
+            grid-template-columns: repeat(5, 1fr);
+            grid-template-rows: repeat(5, 1fr);
+            border-top: 1px solid #ccc;
+        }
+
+        .grid-cell {
+            border: 1px solid #ccc;
+            box-sizing: border-box;
+            background-color: #f9f9f9;
+            transition: background-color 0.1s, transform 0.1s;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 0.8em;
+            font-weight: bold;
+            color: #333;
+        }
+
+        .point-cell {
+            width: 100%;
+            height: 20%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 0.7em;
+            color: white;
+            font-weight: bold;
+            box-sizing: border-box;
+            border-top: 1px solid #ccc;
+            transition: transform 0.1s;
+        }
+
+        /* Merged colors */
+        .color-1 { background-color: #2ecc71; }
+        .color-2 { background-color: #3498db; }
+        .color-3 { background-color: #f1c40f; }
+        .color-4 { background-color: #e67e22; }
+        .color-5 { background-color: #e74c3c; }
+        .color-6 { background-color: #9b59b6; }
+        .color-max { background-color: #34495e; color: white; }
+
+        /* Game State Overlays */
+        #message-overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0, 0, 0, 0.8);
+            color: white;
+            display: none;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+            padding: 20px;
+            box-sizing: border-box;
+            z-index: 20; /* Ensure overlay is on top */
+        }
+        #message-overlay h2 { margin-bottom: 10px; }
+        #message-overlay p { margin-bottom: 20px; }
+        #message-overlay button {
+            padding: 10px 20px;
+            font-size: 1em;
+            cursor: pointer;
+            background-color: #2ecc71;
+            border: none;
+            color: white;
+            border-radius: 5px;
+        }
+
+        /* Mobile Tap Target */
+        #tap-target {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 10;
+        }
+    </style>
+</head>
+<body>
+
+    <div id="game-container">
+        
+        <div id="info-bar">
+            <span>SCORE: <span id="current-score">0</span></span>
+            <span>HI: <span id="high-score">0</span></span>
+            <span id="game-status">Hold SPACE/Tap to Jump</span>
+        </div>
+
+        <div id="main-game-area">
+            <div id="ground"></div>
+            <div id="player"></div>
+            <div id="tap-target"></div>
+        </div>
+
+        <div id="score-area">
+            <div id="point-box">
+                </div>
+            <div id="point-grid">
+                </div>
+        </div>
+
+        <div id="message-overlay">
+            <h2 id="overlay-title">GAME OVER</h2>
+            <p id="overlay-message">Final Score: 0</p>
+            <input type="text" id="high-score-name" placeholder="Enter your name" style="padding: 5px; margin-bottom: 15px; width: 80%; display: none;">
+            <button id="restart-button">Start/Restart Game</button>
+<br>
+            <button style="color: white;" class="nav-item"><a class="nav-link px-lg-3 py-3 py-lg-4" href="home.html">Go back to Home</a></button><bbutton>
+        </div>
+
+    </div>
+
+    <script>
+        // --- GAME CONSTANTS ---
+        const GRID_SIZE = 5;
+        const PLAYER_GRAVITY = 0.5;
+        const BASE_JUMP_VELOCITY = 4;
+        const MAX_JUMP_BOOST = 6; // Max added velocity from holding the key
+        const JUMP_BOOST_RATE = 0.15; // How fast jump velocity increases per frame of hold
+        const BASE_PLAYER_BOTTOM = 5; // %
+        const INITIAL_OBSTACLE_SPEED = 3; // pixels per frame
+        const SPEED_INCREASE_RATE = 0.00005; // Added to speed per millisecond of playtime
+        const MIN_SPAWN_INTERVAL = 1200; // ms
+        const MAX_SPAWN_INTERVAL = 2500; // ms
+        const POINTS_PER_CELL = 10;
+        const INITIAL_MERGE_VALUE = 1;
+        const MAX_MERGE_VALUE = 6;
+        
+        // --- DOM ELEMENTS & STATE ---
+        const gameContainer = document.getElementById('game-container');
+        const mainGameArea = document.getElementById('main-game-area');
+        const player = document.getElementById('player');
+        const currentScoreSpan = document.getElementById('current-score');
+        const highScoreSpan = document.getElementById('high-score');
+        const pointGrid = document.getElementById('point-grid');
+        const pointBox = document.getElementById('point-box');
+        const messageOverlay = document.getElementById('message-overlay');
+        const overlayTitle = document.getElementById('overlay-title');
+        const overlayMessage = document.getElementById('overlay-message');
+        const restartButton = document.getElementById('restart-button');
+        const highScoreNameInput = document.getElementById('high-score-name');
+        const tapTarget = document.getElementById('tap-target');
+
+        let isGameRunning = false;
+        let score = 0;
+        let playerVelocityY = 0;
+        let isJumping = false;
+        let isJumpHolding = false;
+        let currentJumpBoost = 0;
+        let lastTimestamp = 0;
+        let obstacles = [];
+        let nextSpawnTime = 0;
+        let animationFrameId;
+        let gameStartTime;
+        
+        let grid = Array(GRID_SIZE).fill(0).map(() => Array(GRID_SIZE).fill(0)); 
+        let pointBoxCells = Array(GRID_SIZE).fill(0);
+        
+        // --- INITIAL SETUP (SAME AS BEFORE) ---
+        
+        function initializeGrid() { /* ... (Grid setup code) ... */ }
+        function initializePointBox() { /* ... (Point box setup code) ... */ }
+        function loadHighScore() { /* ... (High score loading code) ... */ }
+        function updateHighScore(newScore) { /* ... (High score update code) ... */ }
+        function updateGridDOM() { /* ... (Grid visual update code) ... */ }
+        function updatePointBoxDOM() { /* ... (Point box visual update code) ... */ }
+        function checkAndApplyMerge() { /* ... (Merge logic code) ... */ }
+        function applyGridGravity() { /* ... (Gravity logic code) ... */ }
+        function handleMergeAction() { 
+            if (!isGameRunning) return; 
+            /* ... (Merge action logic code) ... */ 
+            // The jump/tap event handler now calls this separately
+        }
+        
+        // (Note: To save space, the boilerplate functions above are omitted in this response, 
+        // but they must be included in the final HTML file.)
+        
+        // *** RE-IMPLEMENTED FUNCTIONS ***
+
+        function startGame() {
+            // Reset state
+            score = 0;
+            grid = Array(GRID_SIZE).fill(0).map(() => Array(GRID_SIZE).fill(0));
+            pointBoxCells = Array(GRID_SIZE).fill(0);
+            obstacles.forEach(obs => obs.remove());
+            obstacles = [];
+            
+            player.style.bottom = BASE_PLAYER_BOTTOM + '%';
+            player.style.backgroundColor = '#3498db';
+            isJumping = false;
+            isJumpHolding = false;
+            currentJumpBoost = 0;
+            playerVelocityY = 0;
+            
+            gameStartTime = performance.now(); // Start tracking game time
+            nextSpawnTime = gameStartTime + 1000;
+            
+            messageOverlay.style.display = 'none';
+            currentScoreSpan.textContent = score;
+            highScoreNameInput.style.display = 'none';
+            
+            updateGridDOM();
+            updatePointBoxDOM();
+
+            isGameRunning = true;
+            lastTimestamp = performance.now();
+            animationFrameId = requestAnimationFrame(gameLoop);
+        }
+
+        function gameOver(reason) {
+            isGameRunning = false;
+            cancelAnimationFrame(animationFrameId);
+            
+            // Clear all obstacles from the screen
+            obstacles.forEach(obs => obs.remove());
+            obstacles = [];
+            
+            messageOverlay.style.display = 'flex';
+
+            switch(reason) {
+                case 'collision':
+                    overlayTitle.textContent = "CRASH!";
+                    overlayMessage.textContent = `You hit an obstacle! Final Score: ${score}`;
+                    break;
+                case 'grid_full':
+                    overlayTitle.textContent = "GRID FULL!";
+                    overlayMessage.textContent = `You ran out of space in the grid! Final Score: ${score}`;
+                    break;
+                default:
+                    overlayTitle.textContent = "GAME OVER";
+                    overlayMessage.textContent = `Final Score: ${score}`;
+            }
+
+            updateHighScore(score);
+        }
+
+        function jumpStart() {
+            if (!isGameRunning) {
+                startGame();
+                return;
+            }
+            if (!isJumping) {
+                isJumpHolding = true;
+                currentJumpBoost = 0;
+                playerVelocityY = BASE_JUMP_VELOCITY;
+                
+                // Trigger merge action immediately on jump start
+                handleMergeAction();
+            }
+        }
+        
+        function jumpEnd() {
+            if (isJumpHolding) {
+                isJumping = true; // Initiate jump when key is released/tapped
+                playerVelocityY += currentJumpBoost;
+                
+                player.style.backgroundColor = '#2ecc71';
+                setTimeout(() => { player.style.backgroundColor = '#3498db'; }, 100);
+
+                isJumpHolding = false;
+            }
+        }
+
+        function updatePlayer() {
+            let playerBottom = parseFloat(player.style.bottom);
+
+            if (isJumpHolding) {
+                // If holding the key on the ground, increase jump boost
+                if (playerBottom <= BASE_PLAYER_BOTTOM) {
+                    currentJumpBoost = Math.min(currentJumpBoost + JUMP_BOOST_RATE, MAX_JUMP_BOOST);
+                    // Provide visual feedback (e.g., player slightly squashes/changes color)
+                    player.style.backgroundColor = '#f1c40f'; // Yellow while charging
+                    return; // Don't move yet
+                }
+            }
+
+            if (isJumping) {
+                playerBottom += playerVelocityY;
+                playerVelocityY -= PLAYER_GRAVITY;
+            }
+
+            // Land the player
+            if (playerBottom <= BASE_PLAYER_BOTTOM) {
+                playerBottom = BASE_PLAYER_BOTTOM;
+                isJumping = false;
+                playerVelocityY = 0;
+                player.style.backgroundColor = '#3498db';
+            }
+
+            player.style.bottom = playerBottom + '%';
+        }
+
+        function checkCollision() {
+            const playerRect = player.getBoundingClientRect();
+            // Scale the player's collision height slightly
+            const playerHeight = playerRect.height * 0.8; 
+            const playerBase = playerRect.bottom;
+            const playerLeft = playerRect.left + (playerRect.width * 0.1); // Inner area
+
+            for (const obstacle of obstacles) {
+                const obsRect = obstacle.getBoundingClientRect();
+                
+                // Collision Area Check:
+                const isHorizontalOverlap = (playerLeft < obsRect.right) && (playerRect.right > obsRect.left);
+                const isVerticalOverlap = (playerBase > obsRect.top) && (playerBase - playerHeight < obsRect.bottom);
+
+                if (isHorizontalOverlap && isVerticalOverlap) {
+                    // **IMMEDIATE GAME END ON COLLISION**
+                    player.style.backgroundColor = '#e74c3c'; // Red flash
+                    gameOver('collision');
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        function spawnObstacle() {
+            const obstacle = document.createElement('div');
+            obstacle.classList.add('obstacle');
+            // Give obstacles a random size (e.g., small or large)
+            const size = (Math.random() > 0.5 ? 15 : 10); // 10% or 15% height
+            obstacle.style.height = size + '%'; 
+            obstacle.dataset.size = size;
+
+            mainGameArea.appendChild(obstacle);
+            obstacles.push(obstacle);
+            
+            // Set next spawn time
+            nextSpawnTime = Date.now() + Math.random() * (MAX_SPAWN_INTERVAL - MIN_SPAWN_INTERVAL) + MIN_SPAWN_INTERVAL;
+        }
+
+        function updateObstacles(deltaTime) {
+            const timeElapsed = performance.now() - gameStartTime;
+            
+            // **DYNAMIC SPEED INCREASE**
+            let currentSpeed = INITIAL_OBSTACLE_SPEED + (timeElapsed * SPEED_INCREASE_RATE);
+            
+            const movement = currentSpeed * (deltaTime / 16.67);
+
+            for (let i = 0; i < obstacles.length; i++) {
+                const obstacle = obstacles[i];
+                let right = parseFloat(obstacle.style.right || 0);
+                
+                right += movement;
+                obstacle.style.right = right + 'px';
+
+                // Remove off-screen obstacles and increase score
+                if (right > mainGameArea.clientWidth) {
+                    obstacle.remove();
+                    obstacles.splice(i, 1);
+                    i--;
+                    score += 10; 
+                }
+            }
+
+            // Spawn check
+            if (Date.now() > nextSpawnTime) {
+                spawnObstacle();
+            }
+        }
+        
+        // --- GAME LOOP ---
+
+        function gameLoop(timestamp) {
+            if (!isGameRunning) return;
+
+            const deltaTime = timestamp - lastTimestamp;
+            lastTimestamp = timestamp;
+
+            // Run game updates
+            updatePlayer();
+            updateObstacles(deltaTime);
+            
+            if (checkCollision()) {
+                return; // Game Over was called inside checkCollision
+            }
+            
+            currentScoreSpan.textContent = score;
+
+            animationFrameId = requestAnimationFrame(gameLoop);
+        }
+
+        // --- EVENT LISTENERS ---
+
+        // Desktop: Keydown to START JUMP CHARGE
+        document.addEventListener('keydown', (e) => {
+            if ((e.code === 'Space' || e.key === ' ') && !isJumpHolding) {
+                e.preventDefault();
+                jumpStart();
+            }
+        });
+
+        // Desktop: Keyup to INITIATE JUMP
+        document.addEventListener('keyup', (e) => {
+            if ((e.code === 'Space' || e.key === ' ') && isJumpHolding) {
+                jumpEnd();
+            }
+        });
+        
+        // Mobile: Tap Target - Touchstart to START JUMP CHARGE
+        tapTarget.addEventListener('touchstart', (e) => {
+            e.preventDefault();
+            if (!isJumpHolding) {
+                jumpStart();
+            }
+        });
+        
+        // Mobile: Tap Target - Touchend/Touchcancel to INITIATE JUMP
+        tapTarget.addEventListener('touchend', (e) => {
+            e.preventDefault();
+            if (isJumpHolding) {
+                jumpEnd();
+            }
+        });
+        
+        // --- INITIALIZATION CALLS (Fill in your original functions here) ---
+        
+        // These need to be full functions in the final file:
+        function initializeGrid() { 
+            // ... (Your original code for setting up the 5x5 grid DOM) ... 
+            pointGrid.innerHTML = '';
+            for (let r = 0; r < GRID_SIZE; r++) {
+                for (let c = 0; c < GRID_SIZE; c++) {
+                    const cell = document.createElement('div');
+                    cell.classList.add('grid-cell');
+                    cell.dataset.row = r;
+                    cell.dataset.col = c;
+                    pointGrid.appendChild(cell);
+                }
+            }
+        }
+        function initializePointBox() { 
+            // ... (Your original code for setting up the point box DOM) ...
+            pointBox.innerHTML = '';
+            for (let i = 0; i < GRID_SIZE; i++) {
+                const cell = document.createElement('div');
+                cell.classList.add('point-cell');
+                cell.dataset.index = i;
+                pointBox.appendChild(cell);
+            }
+        }
+        function loadHighScore() {
+            const hiScore = localStorage.getItem('mergeRunnerHighScore') || '0';
+            highScoreSpan.textContent = hiScore;
+        }
+        function updateHighScore(newScore) {
+            // ... (Your original high score logic) ...
+            const hiScore = parseInt(localStorage.getItem('mergeRunnerHighScore') || '0');
+            if (newScore > hiScore) {
+                localStorage.setItem('mergeRunnerHighScore', newScore);
+                highScoreSpan.textContent = newScore;
+                overlayTitle.textContent = "NEW HIGH SCORE!";
+                highScoreNameInput.style.display = 'block';
+                highScoreNameInput.value = localStorage.getItem('mergeRunnerHighScorer') || '';
+                overlayMessage.textContent = `You scored ${newScore}! Enter your name to record it.`;
+                restartButton.onclick = function() {
+                    const name = highScoreNameInput.value.trim() || 'Anonymous';
+                    localStorage.setItem('mergeRunnerHighScorer', name);
+                    startGame();
+                };
+            } else {
+                 overlayTitle.textContent = "GAME OVER";
+                 overlayMessage.textContent = `Final Score: ${newScore}`;
+                 highScoreNameInput.style.display = 'none';
+                 restartButton.onclick = startGame;
+            }
+        }
+        function updateGridDOM() {
+            const cells = pointGrid.children;
+            for (let r = 0; r < GRID_SIZE; r++) {
+                for (let c = 0; c < GRID_SIZE; c++) {
+                    const index = r * GRID_SIZE + c;
+                    const cell = cells[index];
+                    const value = grid[r][c];
+                    cell.className = 'grid-cell';
+                    cell.classList.add(`color-${value}`);
+                    cell.dataset.value = value;
+                    cell.textContent = value > 0 ? value : '';
+                }
+            }
+        }
+        function updatePointBoxDOM() {
+            const cells = pointBox.children;
+            for (let i = 0; i < GRID_SIZE; i++) {
+                const cell = cells[i];
+                const value = pointBoxCells[i];
+                cell.className = 'point-cell';
+                cell.classList.add(`color-${value}`);
+                cell.dataset.value = value;
+                cell.textContent = value > 0 ? `+${value * POINTS_PER_CELL}` : '';
+            }
+        }
+        function applyGridGravity() {
+            for (let c = 0; c < GRID_SIZE; c++) {
+                const column = [];
+                for (let r = GRID_SIZE - 1; r >= 0; r--) {
+                    if (grid[r][c] > 0) {
+                        column.push(grid[r][c]);
+                    }
+                }
+                for (let r = GRID_SIZE - 1; r >= 0; r--) {
+                    grid[r][c] = column.shift() || 0;
+                }
+            }
+            updateGridDOM();
+        }
+        function checkAndApplyMerge() {
+            let mergeOccurred = false;
+            let mergeScore = 0;
+
+            for (let r = 0; r < GRID_SIZE; r++) {
+                for (let c = 0; c < GRID_SIZE - 2; c++) {
+                    const v1 = grid[r][c];
+                    const v2 = grid[r][c+1];
+                    const v3 = grid[r][c+2];
+
+                    if (v1 > 0 && v1 === v2 && v2 === v3) {
+                        const newValue = Math.min(v1 + 1, MAX_MERGE_VALUE);
+                        const points = v1 * POINTS_PER_CELL * 3;
+                        
+                        grid[r][c] = 0;
+                        grid[r][c+1] = 0;
+                        grid[r][c+2] = newValue;
+                        
+                        const cell = pointGrid.children[r * GRID_SIZE + (c+2)];
+                        cell.style.transform = 'scale(1.2)';
+                        setTimeout(() => { cell.style.transform = 'scale(1)'; }, 100);
+
+                        mergeScore += points;
+                        mergeOccurred = true;
+                        c += 2;
+                    }
+                }
+            }
+            
+            if (mergeOccurred) {
+                score += mergeScore;
+                updateGridDOM();
+                applyGridGravity();
+                if(checkAndApplyMerge()){
+                    score += POINTS_PER_CELL * 5; 
+                }
+                return true;
+            }
+            return false;
+        }
+        function handleMergeAction() {
+            if (pointBoxCells[0] === 0) {
+                pointBoxCells[0] = INITIAL_MERGE_VALUE;
+                updatePointBoxDOM();
+                return;
+            }
+
+            for (let i = 0; i < GRID_SIZE - 1; i++) {
+                if (pointBoxCells[i] > 0 && pointBoxCells[i] === pointBoxCells[i+1]) {
+                    const newValue = Math.min(pointBoxCells[i] + 1, MAX_MERGE_VALUE);
+                    const points = pointBoxCells[i] * POINTS_PER_CELL * 2;
+                    
+                    pointBoxCells[i+1] = newValue;
+                    pointBoxCells[i] = 0;
+                    
+                    score += points;
+                    updatePointBoxDOM();
+                    return;
+                }
+            }
+
+            for (let i = GRID_SIZE - 1; i > 0; i--) {
+                if (pointBoxCells[i] === 0 && pointBoxCells[i-1] > 0) {
+                    pointBoxCells[i] = pointBoxCells[i-1];
+                    pointBoxCells[i-1] = 0;
+                    updatePointBoxDOM();
+                    return;
+                }
+            }
+            
+            if (pointBoxCells[GRID_SIZE - 1] > 0) {
+                const valueToMove = pointBoxCells[GRID_SIZE - 1];
+                pointBoxCells[GRID_SIZE - 1] = 0;
+                
+                let placed = false;
+                for(let r = GRID_SIZE - 1; r >= 0; r--) {
+                    for(let c = 0; c < GRID_SIZE; c++) {
+                        if (grid[r][c] === 0) {
+                            grid[r][c] = valueToMove;
+                            placed = true;
+                            break;
+                        }
+                    }
+                    if (placed) break;
+                }
+                
+                if (!placed) {
+                    gameOver('grid_full');
+                    return;
+                }
+                
+                score += valueToMove * POINTS_PER_CELL;
+                updatePointBoxDOM();
+                updateGridDOM();
+                checkAndApplyMerge();
+            }
+        }
+
+        // Run setup functions
+        initializeGrid();
+        initializePointBox();
+        loadHighScore();
+        messageOverlay.style.display = 'flex';
+        restartButton.onclick = startGame;
+
+    </script>
+</body>
+</html>
